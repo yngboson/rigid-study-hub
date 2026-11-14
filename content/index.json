@@ -64,6 +64,22 @@
     }
    ],
    "badge": "스캠"
+  },
+  {
+   "id": "linear-algebra",
+   "title": "선형대수학",
+   "units": [
+    {
+     "id": "eigen-basics",
+     "title": "고유값·고유벡터·고유공간",
+     "subtitle": "정의 · 특성방정식 · 성질 · 고유공간 · 중복도와 차원",
+     "file": "linear-algebra/eigen-basics.json",
+     "updated": "2026-11-14",
+     "tags": [
+      "고유값"
+     ]
+    }
+   ]
   }
  ]
 }
