@@ -277,7 +277,7 @@ async function viewQuiz(u0, params) {
   if (params.get('only') === 'retry') u = { ...u0, key: u0.key + '#retry', base: u0.key, retry: true };
   setCrumbs([{ t: u.course.title + (u.course.badge ? ` ⚠ ${u.course.badge}` : ''), href: '#/' }, { t: u.data.title, href: `#/${u.cid}/${u.uid}/read` }, { t: '문제풀이' }]);
   document.title = u.data.title + ' · 문제풀이';
-  const setId = params.get('set') || u.data.sets[0].id; const refF = params.get('ref'); const only = params.get('only'); const mode = params.get('mode') === 'exam' ? 'exam' : 'study';
+  const setId = params.get('set') || u.data.sets[0].id; const refF = params.get('ref'); const only = params.get('only'); const mode = ['exam', 'card'].includes(params.get('mode')) ? params.get('mode') : 'study'; const mq = mode === 'study' ? '' : `&mode=${mode}`;
   let set = u.data.sets.find(s => s.id === setId) || u.data.sets[0];
   let list = set.questions;
   if (refF) { list = [...u.qs.values()].filter(q => String(q.ref) === refF || String(q.ref).startsWith(refF + '.')); }
@@ -286,23 +286,28 @@ async function viewQuiz(u0, params) {
   if (only === 'todo') list = set.questions.filter(q => ansOf(u.key, q.id) == null);
   if (only === 'retry') list = (store.retry[u0.key] || []).map(id => u0.qs.get(id)).filter(Boolean);
   const filtered = !!(refF || only);
-  remember(u0, 'quiz', only === 'retry' ? `#/${u.cid}/${u.uid}/quiz?only=retry` : `#/${u.cid}/${u.uid}/quiz?set=${set.id}`);
+  remember(u0, 'quiz', only === 'retry' ? `#/${u.cid}/${u.uid}/quiz?only=retry${mq}` : `#/${u.cid}/${u.uid}/quiz?set=${set.id}${mq}`);
   quizState = { u, list, mode, set, filtered, cur: 0 };
   const base = `#/${u.cid}/${u.uid}/quiz`;
   const sc = list.reduce((a, q) => { const x = ansOf(u.key, q.id); return a + (x === q.answer ? 1 : 0); }, 0);
   const done = list.filter(q => ansOf(u.key, q.id) != null).length;
   main.innerHTML = `<div class="wrap">${unitHead(u0, 'quiz')}
-    <div class="set-pick" role="tablist" aria-label="문제 세트">${u.data.sets.map(s => { const d = s.questions.filter(q => ansOf(u.key, q.id) != null).length; return `<a class="btn ${!filtered && s.id === set.id ? 'primary' : ''}" href="${base}?set=${s.id}${mode === 'exam' ? '&mode=exam' : ''}">${esc(s.title)} <small>${d}/${s.questions.length}</small></a>`; }).join('')}</div>
+    <div class="set-pick" role="tablist" aria-label="문제 세트">${u.data.sets.map(s => { const d = s.questions.filter(q => ansOf(u.key, q.id) != null).length; return `<a class="btn ${!filtered && s.id === set.id ? 'primary' : ''}" href="${base}?set=${s.id}${mq}">${esc(s.title)} <small>${d}/${s.questions.length}</small></a>`; }).join('')}</div>
     <div class="toolbar">
       <div class="seg" role="group" aria-label="풀이 방식"><a class="btn sm ghost" style="display:none"></a>
-        <button data-mode="study" aria-pressed="${mode === 'study'}">학습 모드 <small>(바로 채점)</small></button><button data-mode="exam" aria-pressed="${mode === 'exam'}">시험 모드 <small>(마지막에 채점 · 답안 카드)</small></button></div>
-      ${filtered ? `<span class="chip">${refF ? `§${esc(refF)} 관련` : only === 'retry' ? '오답 새로 풀기' : only === 'wrong' ? '틀린 문제만' : only === 'flag' ? '★ 표시한 문제' : '안 푼 문제'} · ${list.length}문제</span><a class="btn sm" href="${base}?set=${set.id}">전체 보기</a>` : `<a class="btn sm" href="${base}?set=${set.id}&only=todo">안 푼 문제만</a>`}
-      <span class="grow"></span><span class="kbd"><kbd>1</kbd>–<kbd>5</kbd> 선택 · <kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>E</kbd> 해설 · <kbd>C</kbd> 개념</span></div>
-    ${list.length ? `<div class="quiz-layout${mode === 'exam' ? '' : ' solo'}"><div class="qlist" id="qlist">${list.map(q => qCard(u, q, mode)).join('')}</div>
+        <button data-mode="study" aria-pressed="${mode === 'study'}">학습 모드 <small>(바로 채점)</small></button><button data-mode="card" aria-pressed="${mode === 'card'}">카드 모드 <small>(한 문제씩)</small></button><button data-mode="exam" aria-pressed="${mode === 'exam'}">시험 모드 <small>(마지막에 채점 · 답안 카드)</small></button></div>
+      ${filtered ? `<span class="chip">${refF ? `§${esc(refF)} 관련` : only === 'retry' ? '오답 새로 풀기' : only === 'wrong' ? '틀린 문제만' : only === 'flag' ? '★ 표시한 문제' : '안 푼 문제'} · ${list.length}문제</span><a class="btn sm" href="${base}?set=${set.id}${mq}">전체 보기</a>` : `<a class="btn sm" href="${base}?set=${set.id}&only=todo${mq}">안 푼 문제만</a>`}
+      <span class="grow"></span>${mode === 'card' ? '<span class="kbd"><kbd>1</kbd>–<kbd>5</kbd> 선택 · <kbd>Space</kbd> 정답 보기/다음 · <kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>C</kbd> 개념</span>' : '<span class="kbd"><kbd>1</kbd>–<kbd>5</kbd> 선택 · <kbd>J</kbd>/<kbd>K</kbd> 이동 · <kbd>E</kbd> 해설 · <kbd>C</kbd> 개념</span>'}</div>
+    ${list.length && mode === 'card' ? '<div class="fc-wrap" id="qc"></div>' : list.length ? `<div class="quiz-layout${mode === 'exam' ? '' : ' solo'}"><div class="qlist" id="qlist">${list.map(q => qCard(u, q, mode)).join('')}</div>
     ${mode === 'exam' ? '<aside class="omr-card" id="omr" aria-label="답안 카드"></aside>' : '<nav class="studybar" id="sbar" aria-label="풀이 현황"></nav>'}</div>` : `<p class="empty">${only === 'wrong' ? '틀린 문제가 없어요. 잘하고 있어요!' : only === 'flag' ? '★ 표시한 문제가 없어요.' : '풀 문제가 없어요.'}</p>`}</div>`;
   if (!list.length) return;
   $$('.seg [data-mode]').forEach(b => b.onclick = () => { const p = new URLSearchParams(location.hash.split('?')[1] || ''); p.set('mode', b.dataset.mode); location.hash = location.hash.split('?')[0] + '?' + p; });
   const qi = params.get('q') ? list.findIndex(q => q.id === params.get('q')) : -1;
+  if (mode === 'card') {
+    const first = list.findIndex(q => ansOf(u.key, q.id) == null);
+    quizState.cur = qi >= 0 ? qi : Math.max(0, first); quizState.reveal = false; quizState.anim = false;
+    $('#qc').addEventListener('click', onQcClick); renderQC(); return;
+  }
   renderOMR(); setCur(Math.max(0, qi), false);
   $('#qlist').addEventListener('click', onQuizClick);
   $('#omr')?.addEventListener('click', onOmrClick);
@@ -400,6 +405,71 @@ document.addEventListener('keydown', e => {
   e.preventDefault();
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#sheet').hidden) closeSheet(); });
+
+/* ───────── 문제풀이 · 카드 모드 (한 문제씩 풀고 넘기기, 플래시카드 디자인) ─────────
+   기록은 학습 모드와 같은 곳(setAns)에 저장되므로 모드를 오가도 진도가 이어진다. */
+function renderQC() {
+  const s = quizState, el = $('#qc'); if (!el) return; const { u, list, cur: i, reveal } = s; const n = list.length; const base = `#/${u.cid}/${u.uid}/quiz`;
+  const okN = list.filter(q => ansOf(u.key, q.id) === q.answer).length;
+  const badN = list.filter(q => { const a = ansOf(u.key, q.id); return a != null && a !== q.answer; }).length;
+  const prog = `<div class="fc-prog"><div class="fc-bar" role="progressbar" aria-label="풀이 진행" aria-valuemin="0" aria-valuemax="${n}" aria-valuenow="${okN + badN}"><i class="ok" style="width:${okN / n * 100}%"></i><i class="no" style="width:${badN / n * 100}%"></i></div>
+      <div class="fc-prog-row"><span class="fc-pos"><b>${Math.min(i + 1, n)}</b><em>/${n}</em></span><span class="ok">정답 ${okN}</span><span class="no">오답 ${badN}</span></div></div>`;
+  if (i >= n) {
+    const todo = n - okN - badN;
+    el.innerHTML = `${prog}<div class="fc-done"><h2>${badN ? '한 바퀴 끝!' : todo ? '여기까지 풀었어요' : '전부 맞혔어요 🎉'}</h2><p class="fc-sum"><span class="ok"><small>정답</small><b>${okN}</b></span><span class="no"><small>오답</small><b>${badN}</b></span><span><small>안 푼 문제</small><b>${todo}</b></span></p>
+      <div class="btns">${badN ? `<a class="btn primary" href="${base}?only=wrong&mode=card">틀린 문제만 다시 풀기</a>` : ''}${todo ? '<button class="btn" data-qc="first">안 푼 문제로</button>' : ''}<button class="btn" data-qc="restart">처음부터 다시 보기</button><a class="btn omr" href="#/${u.cid}/${u.uid}/review">오답노트</a><button class="btn ghost" data-qc="clear">이 목록 풀이 기록 지우기</button></div></div>`;
+    return;
+  }
+  const q = list[i]; const a = ansOf(u.key, q.id); const answered = a != null; const show = answered || reveal; const ok = a === q.answer;
+  const sec = u.sections.get(String(q.ref)); const flagged = !!store.flags[`${u.base || u.key}|${q.id}`];
+  const tag = answered ? `<span class="fc-mark ${ok ? 'ok' : 'no'}">${ok ? '정답' : '오답'}</span>` : reveal ? '<span class="fc-mark">정답 확인</span>' : '';
+  el.innerHTML = `${prog}
+    <div class="fc-card qc ${show ? 'is-back' : ''} ${s.anim ? 'anim' : ''}" id="qcCard" data-qid="${esc(q.id)}">
+      <div class="fc-tag"><span class="kind">문제 ${q._n}</span><span>§${esc(q.ref)} ${esc(sec?.title || '')}</span><span class="q-rate" data-k="${esc(u.base || u.key)}|${esc(q.id)}" data-a="${q.answer}"></span>${tag}
+        <button class="btn sm ghost q-flag" data-qc="flag" aria-pressed="${flagged}" aria-label="나중에 다시 보기 표시" title="나중에 다시">${flagged ? '★' : '☆'}</button></div>
+      <p class="fc-text qc-stem">${md(q.stem)}</p>
+      <ol class="choices" role="radiogroup" aria-label="${q._n}번 보기">${q.choices.map((c, k) => {
+        const m = k + 1; let cls = 'choice';
+        if (answered && a === m) cls += ' picked';
+        if (show && m === q.answer) cls += ' right'; else if (answered && a === m) cls += ' wrong';
+        return `<li><button class="${cls}" data-qc="pick" data-n="${m}" role="radio" aria-checked="${a === m}" ${show ? 'disabled' : ''}><span class="bubble">${CIRC[k]}</span><span class="ctext">${md(c)}</span></button></li>`;
+      }).join('')}</ol>
+      ${show ? `<div class="explain">${explainHTML(u, q)}</div><div class="fc-ref"><button class="btn sm" data-qc="concept">개념 보기 §${esc(q.ref)}</button>${answered ? ' <button class="btn sm ghost" data-qc="reset">다시 풀기</button>' : ''}</div>` : '<p class="fc-hint">보기를 누르면 바로 채점돼요</p>'}</div>
+    <div class="fc-actions">${show ? `<button class="btn primary fc-flip" data-qc="next">${i + 1 >= n ? '결과 보기' : '다음 문제 ›'}</button>` : '<button class="btn fc-flip" data-qc="reveal">모르겠어요 · 정답 보기</button>'}</div>
+    <div class="fc-nav"><button class="btn sm ghost" data-qc="prev" ${i ? '' : 'disabled'}>‹ 이전</button><button class="btn sm ghost" data-qc="skip">건너뛰기 ›</button></div>`;
+  s.anim = false;
+}
+function qcGo(i) { const s = quizState; s.cur = Math.max(0, Math.min(s.list.length, i)); s.reveal = false; s.anim = true; renderQC(); window.scrollTo({ top: 0, behavior: 'auto' }); }
+function qcPick(n) {
+  const { u, list, cur } = quizState; const q = list[cur]; if (!q || ansOf(u.key, q.id) != null || quizState.reveal) return;
+  setAns(u.key, q.id, n); if (u.retry && n === q.answer) setAns(u.base, q.id, null);   // 새로 풀어서 맞히면 오답노트에서 졸업
+  quizState.anim = true; renderQC(); refreshHeaderCount(); refreshBadge();
+}
+function onQcClick(e) {
+  const b = e.target.closest('[data-qc]'); if (!b) return; const { u, list, cur } = quizState; const q = list[cur]; const act = b.dataset.qc;
+  if (act === 'pick') qcPick(+b.dataset.n);
+  else if (act === 'reveal') { quizState.reveal = true; quizState.anim = true; renderQC(); }
+  else if (act === 'next' || act === 'skip') qcGo(cur + 1);
+  else if (act === 'prev') qcGo(cur - 1);
+  else if (act === 'first') { const k = list.findIndex(x => ansOf(u.key, x.id) == null); qcGo(Math.max(0, k)); }
+  else if (act === 'restart') qcGo(0);
+  else if (act === 'clear') { if (!confirm('지금 목록의 풀이 기록을 지울까요?')) return; for (const x of list) setAns(u.key, x.id, null); refreshHeaderCount(); refreshBadge(); qcGo(0); }
+  else if (act === 'reset' && q) { setAns(u.key, q.id, null); quizState.reveal = false; renderQC(); refreshHeaderCount(); refreshBadge(); }
+  else if (act === 'concept' && q) openSheet(`§${q.ref} ${u.sections.get(String(q.ref))?.title || ''}`, conceptHTML(u, q.ref));
+  else if (act === 'flag' && q) { const k = `${u.base || u.key}|${q.id}`; if (store.flags[k]) delete store.flags[k]; else store.flags[k] = 1; save(); b.setAttribute('aria-pressed', !!store.flags[k]); b.textContent = store.flags[k] ? '★' : '☆'; }
+}
+document.addEventListener('keydown', e => {
+  if (!quizState || !$('#qc') || !$('#sheet').hidden || e.metaKey || e.ctrlKey || e.altKey) return;
+  if (e.target.matches('input,textarea,select') || (e.target.closest('button,a') && e.key !== 'ArrowLeft' && e.key !== 'ArrowRight')) return;
+  const { list, u, cur } = quizState; const q = list[cur]; const shown = q && (ansOf(u.key, q.id) != null || quizState.reveal);
+  if (/^[1-6]$/.test(e.key)) { if (q && +e.key <= q.choices.length && !shown) qcPick(+e.key); }
+  else if (e.key === ' ' || e.key === 'Enter') { if (!q) return; if (shown) qcGo(cur + 1); else { quizState.reveal = true; quizState.anim = true; renderQC(); } }
+  else if (e.key === 'ArrowRight') qcGo(cur + 1);
+  else if (e.key === 'ArrowLeft') qcGo(cur - 1);
+  else if (e.key === 'c' && q) openSheet(`§${q.ref} ${u.sections.get(String(q.ref))?.title || ''}`, conceptHTML(u, q.ref));
+  else return;
+  e.preventDefault();
+});
 
 /* ───────── 화면: 플래시카드 (앞면 = 빈칸 문장, 뒷면 = 정답) ─────────
    카드 기록: store.cards['<단원>|<카드id>'] = 1(알아요) | 2(헷갈려요). 형광펜 범위만 카드로 만든다(AUTHORING.md §3-2). */

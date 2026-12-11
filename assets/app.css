@@ -472,3 +472,22 @@ mark, .hl {
 mark.exam { background: linear-gradient(transparent 12%, var(--exam) 12%, var(--exam) 88%, transparent 88%); }
 .hide-marks mark.exam.peek { background: linear-gradient(transparent 12%, var(--exam) 12%, var(--exam) 88%, transparent 88%); }
 .legend { display: inline-flex; gap: 6px; font-size: .78em; }
+
+/* 문제풀이 · 카드 모드 */
+.fc-card.qc { justify-content: flex-start; cursor: default; user-select: text; min-height: 0; }
+.qc .fc-tag { align-items: center; }
+.qc .fc-tag .q-flag { margin-left: auto; min-height: 30px; padding: 0 8px; font-size: 1.25em; line-height: 1; }
+.qc .fc-mark { margin-left: 0; }
+.qc .fc-mark:not(.ok):not(.no) { background: var(--paper-lo); color: var(--ink-2); }
+.qc-stem { margin-bottom: 16px; font-size: 1.14em; line-height: 1.7; white-space: pre-line; }
+.qc .choices { gap: 8px; }
+.qc .choice { border-color: var(--rule); background: var(--paper); padding: 12px 14px; font-size: 1.02em; }
+.qc .choice:hover:not(:disabled) { border-color: var(--omr); background: var(--paper-lo); }
+.qc .choice.right { background: var(--ok-soft); border-color: var(--ok); }
+.qc .choice.wrong { background: var(--bad-soft); border-color: var(--bad); }
+.qc .explain { margin-top: 14px; }
+.qc .fc-ref { margin-top: 12px; }
+.qc .fc-hint { margin-top: 14px; }
+.fc-actions .fc-flip.primary { min-height: 56px; }
+@media (max-width: 520px) { .qc-stem { font-size: 1.06em; } }
+@media print { .fc-wrap .q-flag { display: none; } }
