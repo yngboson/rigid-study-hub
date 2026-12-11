@@ -5,12 +5,12 @@ const main = $('#main');
 
 /* ───────── 저장소 (진도는 이 브라우저에만 저장) ───────── */
 const KEY = 'rsh:v1';
-const defaults = { answers: {}, flags: {}, retry: {}, cards: {}, last: null, settings: { theme: 'auto', fs: 1, instant: true, shuffle: false } };
+const defaults = { answers: {}, exam: {}, flags: {}, retry: {}, cards: {}, last: null, settings: { theme: 'auto', fs: 1, instant: true, shuffle: false } };
 let store;
 const isObj = v => v && typeof v === 'object' && !Array.isArray(v);
 function normalize(raw) {
   const s = structuredClone(defaults); if (!isObj(raw)) return s;
-  for (const k of ['answers', 'flags', 'retry', 'cards']) if (isObj(raw[k])) s[k] = raw[k];
+  for (const k of ['answers', 'exam', 'flags', 'retry', 'cards']) if (isObj(raw[k])) s[k] = raw[k];
   if (isObj(raw.last)) s.last = raw.last;
   if (isObj(raw.settings)) s.settings = { ...defaults.settings, ...raw.settings };
   return s;
@@ -19,6 +19,8 @@ try { store = normalize(JSON.parse(localStorage.getItem(KEY) || '{}')); }
 catch { store = structuredClone(defaults); }
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(store)); } catch {} schedulePush(); };
 const ansOf = (u, qid) => store.answers[`${u}|${qid}`];
+// 시험 모드: 채점 전 답안은 store.exam에만 두고(오답노트·통계에 안 잡힘), 채점 버튼을 누르면 answers로 옮긴다
+const qa = (u, qid) => (quizState?.mode === 'exam' && store.exam[`${u}|${qid}`] != null) ? store.exam[`${u}|${qid}`] : ansOf(u, qid);
 const setAns = (u, qid, v) => { if (v == null) delete store.answers[`${u}|${qid}`]; else store.answers[`${u}|${qid}`] = v; save(); };
 
 /* ───────── 텍스트 처리 ───────── */
@@ -242,7 +244,7 @@ function jumpTo(sid) {
 /* ───────── 화면: 문제풀이 ───────── */
 function choiceMap(q) { return q.choices.map((c, i) => ({ c, i: i + 1 })); }
 function qCard(u, q, mode) {
-  const a = ansOf(u.key, q.id); const answered = a != null; const show = answered && store.settings.instant && mode !== 'exam';
+  const a = qa(u.key, q.id); const answered = a != null; const show = answered && store.settings.instant && mode !== 'exam';
   const ok = a === q.answer;
   const flagged = !!store.flags[`${u.base || u.key}|${q.id}`];
   return `<article class="q" id="q-${esc(q.id)}" data-qid="${esc(q.id)}" tabindex="-1">
@@ -290,8 +292,8 @@ async function viewQuiz(u0, params) {
   remember(u0, 'quiz', only === 'retry' ? `#/${u.cid}/${u.uid}/quiz?only=retry${mq}` : `#/${u.cid}/${u.uid}/quiz?set=${set.id}${mq}`);
   quizState = { u, list, mode, set, filtered, cur: 0 };
   const base = `#/${u.cid}/${u.uid}/quiz`;
-  const sc = list.reduce((a, q) => { const x = ansOf(u.key, q.id); return a + (x === q.answer ? 1 : 0); }, 0);
-  const done = list.filter(q => ansOf(u.key, q.id) != null).length;
+  const sc = list.reduce((a, q) => { const x = qa(u.key, q.id); return a + (x === q.answer ? 1 : 0); }, 0);
+  const done = list.filter(q => qa(u.key, q.id) != null).length;
   main.innerHTML = `<div class="wrap">${unitHead(u0, 'quiz')}
     <div class="set-pick" role="tablist" aria-label="문제 세트">${u.data.sets.map((s, i) => { const d = s.questions.filter(q => ansOf(u.key, q.id) != null).length; const first = s.kind === 'mock' && !u.data.sets.slice(0, i).some(x => x.kind === 'mock'); return `${first ? '<span class="set-sep">모의고사</span>' : ''}<a class="btn ${s.kind === 'mock' ? 'mock ' : ''}${!filtered && s.id === set.id ? 'primary' : ''}" href="${base}?set=${s.id}${s.kind === 'mock' ? '' : mq}">${esc(s.title)} <small>${d}/${s.questions.length}</small></a>`; }).join('')}</div>
     <div class="toolbar">
@@ -326,7 +328,9 @@ function onQuizClick(e) {
   else if (act === 'flag') { const k = `${u.base || u.key}|${q.id}`; if (store.flags[k]) delete store.flags[k]; else store.flags[k] = 1; save(); btn.setAttribute('aria-pressed', !!store.flags[k]); btn.textContent = store.flags[k] ? '★' : '☆'; }
 }
 function pick(card, q, n) {
-  const { u, mode } = quizState; setAns(u.key, q.id, n);
+  const { u, mode } = quizState;
+  if (mode === 'exam') { store.exam[`${u.key}|${q.id}`] = n; save(); rerenderCard(card, q); renderOMR(); return; }   // 채점 전: 오답노트·통계에 반영하지 않음
+  setAns(u.key, q.id, n);
   if (u.retry && n === q.answer) setAns(u.base, q.id, null);   // 새로 풀어서 맞히면 오답노트에서 졸업
   rerenderCard(card, q);
   if (store.settings.instant && mode !== 'exam' && n !== q.answer) { const ex = $('.explain', document.getElementById('q-' + q.id)); ex.innerHTML = explainHTML(u, q); ex.hidden = false; }
@@ -354,20 +358,20 @@ function renderBar() {
 function onBarClick(e) {
   const a = e.target.closest('[data-sb]')?.dataset.sb; if (!a) return; const { u, list, cur } = quizState;
   if (a === 'prev') setCur(cur - 1, true); else if (a === 'next') setCur(cur + 1, true);
-  else { const i = list.findIndex((q, k) => ansOf(u.key, q.id) == null && k !== cur); const j = i < 0 ? list.findIndex(q => ansOf(u.key, q.id) == null) : i; if (j < 0) toast('모두 풀었어요'); else setCur(j, true); }
+  else { const i = list.findIndex((q, k) => qa(u.key, q.id) == null && k !== cur); const j = i < 0 ? list.findIndex(q => qa(u.key, q.id) == null) : i; if (j < 0) toast('모두 풀었어요'); else setCur(j, true); }
 }
 function renderOMR() {
   renderBar();
   const { u, list, mode } = quizState; const el = $('#omr'); if (!el) return;
-  const done = list.filter(q => ansOf(u.key, q.id) != null).length;
+  const done = list.filter(q => qa(u.key, q.id) != null).length;
   const exam = mode === 'exam';
   const graded = !exam || done === list.length;
-  const score = list.filter(q => ansOf(u.key, q.id) === q.answer).length;
-  const wrong = list.filter(q => { const a = ansOf(u.key, q.id); return a != null && a !== q.answer; }).length;
+  const score = list.filter(q => qa(u.key, q.id) === q.answer).length;
+  const wrong = list.filter(q => { const a = qa(u.key, q.id); return a != null && a !== q.answer; }).length;
   const cols = Math.max(...list.map(q => q.choices.length), 5);
   el.innerHTML = `<h2><span>답안 카드</span><span class="omr-toggle" id="omrT">${done}/${list.length} ▴</span></h2>
     <p class="omr-sub">번호를 누르면 그 문제로 이동해요</p>
-    <div class="omr-grid" style="grid-template-columns:2.2em repeat(${cols},1fr)">${list.map((q, i) => { const a = ansOf(u.key, q.id); const show = a != null && (!exam || done === list.length);
+    <div class="omr-grid" style="grid-template-columns:2.2em repeat(${cols},1fr)">${list.map((q, i) => { const a = qa(u.key, q.id); const show = a != null && (!exam || done === list.length);
       return `<div class="omr-row"><button class="omr-n ${i === quizState.cur ? 'cur' : ''}" data-go="${i}" aria-label="${q._n}번으로 이동">${q._n}</button>${Array.from({ length: cols }, (_, k) => { const n = k + 1; if (n > q.choices.length) return '<span class="omr-c"></span>'; let c = 'omr-b'; if (a === n) c += show ? (n === q.answer ? ' ok' : ' no') : ' on'; if (show && a !== q.answer && n === q.answer && !exam) c += ' key'; return `<span class="omr-c"><span class="${c}"></span></span>`; }).join('')}</div>`; }).join('')}</div>
     <div class="omr-score"><span>${exam && !graded ? '채점 전' : '점수'}</span><b>${graded ? `${score}<small> / ${list.length}</small>` : `${done}<small> / ${list.length}</small>`}</b></div>
     <div class="omr-actions">
@@ -382,9 +386,9 @@ function onOmrClick(e) {
   if (e.target.closest('h2')) { $('#omr').classList.toggle('open'); return; }
   const go = e.target.closest('[data-go]'); if (go) { setCur(+go.dataset.go, true); return; }
   const a = e.target.closest('[data-omr]')?.dataset.omr;
-  if (a === 'next-todo') { const i = list.findIndex(q => ansOf(u.key, q.id) == null); if (i < 0) toast('모두 풀었어요'); else setCur(i, true); }
-  if (a === 'reset') { if (!confirm('이 세트의 풀이 기록을 지울까요?')) return; list.forEach(q => setAns(u.key, q.id, null)); location.reload(); }
-  if (a === 'grade') { quizState.mode = 'study'; $$('.seg [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === 'study')); list.forEach(q => { const c = document.getElementById('q-' + q.id); rerenderCard(c, q); }); renderOMR(); }
+  if (a === 'next-todo') { const i = list.findIndex(q => qa(u.key, q.id) == null); if (i < 0) toast('모두 풀었어요'); else setCur(i, true); }
+  if (a === 'reset') { if (!confirm('이 세트의 풀이 기록을 지울까요?')) return; list.forEach(q => { setAns(u.key, q.id, null); delete store.exam[`${u.key}|${q.id}`]; }); save(); location.reload(); }
+  if (a === 'grade') { for (const q of list) { const k = `${u.key}|${q.id}`; if (store.exam[k] == null) continue; const n = store.exam[k]; delete store.exam[k]; setAns(u.key, q.id, n); if (u.retry && n === q.answer) setAns(u.base, q.id, null); } refreshHeaderCount(); refreshBadge(); quizState.mode = 'study'; $$('.seg [data-mode]').forEach(b => b.setAttribute('aria-pressed', b.dataset.mode === 'study')); list.forEach(q => { const c = document.getElementById('q-' + q.id); rerenderCard(c, q); }); renderOMR(); }
 }
 function setCur(i, scroll) {
   const { list } = quizState; i = Math.max(0, Math.min(list.length - 1, i)); quizState.cur = i;
@@ -397,7 +401,7 @@ function setCur(i, scroll) {
 document.addEventListener('keydown', e => {
   if (!quizState || !$('#qlist') || !$('#sheet').hidden || e.target.matches('input,textarea,select') || e.metaKey || e.ctrlKey || e.altKey) return;
   const { list, u, cur } = quizState; const q = list[cur]; const card = document.getElementById('q-' + q.id);
-  if (/^[1-6]$/.test(e.key)) { if (+e.key <= q.choices.length && !(store.settings.instant && quizState.mode !== 'exam' && ansOf(u.key, q.id) != null)) { pick(card, q, +e.key); } }
+  if (/^[1-6]$/.test(e.key)) { if (+e.key <= q.choices.length && !(store.settings.instant && quizState.mode !== 'exam' && qa(u.key, q.id) != null)) { pick(card, q, +e.key); } }
   else if (e.key === 'j' || e.key === 'ArrowRight' || e.key === 'ArrowDown' && e.shiftKey) setCur(cur + 1, true);
   else if (e.key === 'k' || e.key === 'ArrowLeft') setCur(cur - 1, true);
   else if (e.key === 'e') { const c = document.getElementById('q-' + q.id); $('[data-act=explain]', c)?.click(); }
