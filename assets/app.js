@@ -439,7 +439,7 @@ function renderQC() {
     <div class="fc-nav"><button class="btn sm ghost" data-qc="prev" ${i ? '' : 'disabled'}>‹ 이전</button><button class="btn sm ghost" data-qc="skip">건너뛰기 ›</button></div>`;
   s.anim = false;
 }
-function qcGo(i) { const s = quizState; s.cur = Math.max(0, Math.min(s.list.length, i)); s.reveal = false; s.anim = true; renderQC(); window.scrollTo({ top: 0, behavior: 'auto' }); }
+function qcGo(i) { const s = quizState; s.cur = Math.max(0, Math.min(s.list.length, i)); s.reveal = false; s.anim = true; renderQC(); const qc = $('#qc'); if (qc) { const y = qc.getBoundingClientRect().top - 76; if (y < 0 || y > innerHeight * .5) window.scrollBy({ top: y, behavior: 'auto' }); } }   // 맨 위가 아니라 카드 위치로 (이미 보이면 그대로)
 function qcPick(n) {
   const { u, list, cur } = quizState; const q = list[cur]; if (!q || ansOf(u.key, q.id) != null || quizState.reveal) return;
   setAns(u.key, q.id, n); if (u.retry && n === q.answer) setAns(u.base, q.id, null);   // 새로 풀어서 맞히면 오답노트에서 졸업
