@@ -365,18 +365,16 @@ function renderOMR() {
   const { u, list, mode } = quizState; const el = $('#omr'); if (!el) return;
   const done = list.filter(q => qa(u.key, q.id) != null).length;
   const exam = mode === 'exam';
-  const graded = !exam || done === list.length;
+  const graded = !exam;   // 시험 모드는 채점 버튼을 누르기 전엔 점수·정오 표시 없음
   const score = list.filter(q => qa(u.key, q.id) === q.answer).length;
-  const wrong = list.filter(q => { const a = qa(u.key, q.id); return a != null && a !== q.answer; }).length;
   const cols = Math.max(...list.map(q => q.choices.length), 5);
   el.innerHTML = `<h2><span>답안 카드</span><span class="omr-toggle" id="omrT">${done}/${list.length} ▴</span></h2>
     <p class="omr-sub">번호를 누르면 그 문제로 이동해요</p>
-    <div class="omr-grid" style="grid-template-columns:2.2em repeat(${cols},1fr)">${list.map((q, i) => { const a = qa(u.key, q.id); const show = a != null && (!exam || done === list.length);
+    <div class="omr-grid" style="grid-template-columns:2.2em repeat(${cols},1fr)">${list.map((q, i) => { const a = qa(u.key, q.id); const show = a != null && !exam;
       return `<div class="omr-row"><button class="omr-n ${i === quizState.cur ? 'cur' : ''}" data-go="${i}" aria-label="${q._n}번으로 이동">${q._n}</button>${Array.from({ length: cols }, (_, k) => { const n = k + 1; if (n > q.choices.length) return '<span class="omr-c"></span>'; let c = 'omr-b'; if (a === n) c += show ? (n === q.answer ? ' ok' : ' no') : ' on'; if (show && a !== q.answer && n === q.answer && !exam) c += ' key'; return `<span class="omr-c"><span class="${c}"></span></span>`; }).join('')}</div>`; }).join('')}</div>
     <div class="omr-score"><span>${exam && !graded ? '채점 전' : '점수'}</span><b>${graded ? `${score}<small> / ${list.length}</small>` : `${done}<small> / ${list.length}</small>`}</b></div>
     <div class="omr-actions">
-      ${exam ? `<button class="btn omr solid" data-omr="grade">${graded ? '채점하고 해설 보기' : `남은 ${list.length - done}문제 건너뛰고 채점`}</button>` : ''}
-      ${wrong ? `<a class="btn omr more" href="#/${u.cid}/${u.uid}/review">오답노트 (${wrong})</a>` : ''}
+      ${exam ? `<button class="btn omr solid" data-omr="grade">${done === list.length ? '채점하고 해설 보기' : `남은 ${list.length - done}문제 건너뛰고 채점`}</button>` : ''}
       <button class="btn more" data-omr="next-todo">안 푼 문제로</button>
       <button class="btn more" data-omr="reset">이 세트 초기화</button></div>`;
   el.classList.toggle('open', el.classList.contains('open'));
