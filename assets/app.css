@@ -491,3 +491,7 @@ mark.exam { background: linear-gradient(transparent 12%, var(--exam) 12%, var(--
 .fc-actions .fc-flip.primary { min-height: 56px; }
 @media (max-width: 520px) { .qc-stem { font-size: 1.06em; } }
 @media print { .fc-wrap .q-flag { display: none; } }
+
+/* 모의고사 세트 */
+.set-pick .set-sep { align-self: center; font-size: 12px; font-weight: 700; color: var(--accent, #1f3a8a); margin-left: 6px; padding-left: 10px; border-left: 2px solid currentColor; }
+.set-pick .btn.mock { border-style: dashed; }

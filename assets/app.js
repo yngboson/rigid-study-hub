@@ -34,7 +34,7 @@ function md(text) {
 const plain = s => String(s).replace(/==!?|\*\*/g, '');
 const CIRC = ['①', '②', '③', '④', '⑤', '⑥'];
 const pad = n => String(n).padStart(2, '0');
-const kindLabel = { fill_blank: '빈칸 채우기', case: '사례 적용', mcq: '문제' };
+const kindLabel = { fill_blank: '빈칸 채우기', case: '사례 적용', mcq: '문제', mock: '모의고사' };
 
 /* ───────── 데이터 로딩 ───────── */
 let manifest = null; const unitCache = new Map();
@@ -277,8 +277,9 @@ async function viewQuiz(u0, params) {
   if (params.get('only') === 'retry') u = { ...u0, key: u0.key + '#retry', base: u0.key, retry: true };
   setCrumbs([{ t: u.course.title + (u.course.badge ? ` ⚠ ${u.course.badge}` : ''), href: '#/' }, { t: u.data.title, href: `#/${u.cid}/${u.uid}/read` }, { t: '문제풀이' }]);
   document.title = u.data.title + ' · 문제풀이';
-  const setId = params.get('set') || u.data.sets[0].id; const refF = params.get('ref'); const only = params.get('only'); const mode = ['exam', 'card'].includes(params.get('mode')) ? params.get('mode') : 'study'; const mq = mode === 'study' ? '' : `&mode=${mode}`;
+  const setId = params.get('set') || u.data.sets[0].id; const refF = params.get('ref'); const only = params.get('only'); const pm = ['study', 'exam', 'card'].includes(params.get('mode')) ? params.get('mode') : null;
   let set = u.data.sets.find(s => s.id === setId) || u.data.sets[0];
+  const mode = pm || (set.kind === 'mock' ? 'exam' : 'study'); const mq = pm ? `&mode=${pm}` : '';
   let list = set.questions;
   if (refF) { list = [...u.qs.values()].filter(q => String(q.ref) === refF || String(q.ref).startsWith(refF + '.')); }
   if (only === 'wrong') list = [...u.qs.values()].filter(q => { const a = ansOf(u.key, q.id); return a != null && a !== q.answer; });
@@ -292,7 +293,7 @@ async function viewQuiz(u0, params) {
   const sc = list.reduce((a, q) => { const x = ansOf(u.key, q.id); return a + (x === q.answer ? 1 : 0); }, 0);
   const done = list.filter(q => ansOf(u.key, q.id) != null).length;
   main.innerHTML = `<div class="wrap">${unitHead(u0, 'quiz')}
-    <div class="set-pick" role="tablist" aria-label="문제 세트">${u.data.sets.map(s => { const d = s.questions.filter(q => ansOf(u.key, q.id) != null).length; return `<a class="btn ${!filtered && s.id === set.id ? 'primary' : ''}" href="${base}?set=${s.id}${mq}">${esc(s.title)} <small>${d}/${s.questions.length}</small></a>`; }).join('')}</div>
+    <div class="set-pick" role="tablist" aria-label="문제 세트">${u.data.sets.map((s, i) => { const d = s.questions.filter(q => ansOf(u.key, q.id) != null).length; const first = s.kind === 'mock' && !u.data.sets.slice(0, i).some(x => x.kind === 'mock'); return `${first ? '<span class="set-sep">모의고사</span>' : ''}<a class="btn ${s.kind === 'mock' ? 'mock ' : ''}${!filtered && s.id === set.id ? 'primary' : ''}" href="${base}?set=${s.id}${s.kind === 'mock' ? '' : mq}">${esc(s.title)} <small>${d}/${s.questions.length}</small></a>`; }).join('')}</div>
     <div class="toolbar">
       <div class="seg" role="group" aria-label="풀이 방식"><a class="btn sm ghost" style="display:none"></a>
         <button data-mode="study" aria-pressed="${mode === 'study'}">학습 모드 <small>(바로 채점)</small></button><button data-mode="card" aria-pressed="${mode === 'card'}">카드 모드 <small>(한 문제씩)</small></button><button data-mode="exam" aria-pressed="${mode === 'exam'}">시험 모드 <small>(마지막에 채점 · 답안 카드)</small></button></div>

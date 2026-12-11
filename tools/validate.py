@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-KINDS = {"fill_blank", "case", "mcq"}
+KINDS = {"fill_blank", "case", "mcq", "mock"}
 BLANK_RE = re.compile(r"\{(빈칸|[㉠-㉭])\}")  # {빈칸}, {㉠}..{㉭}
 BLOCK_TYPES = {"bullets", "table", "text", "note"}
 
